@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'cakrawalajingga66@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrappedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprints
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExamConfig(data) {
+      return data.keys().hasAll([
+          'title', 'durationMinutes', 'isExamActive', 'deadlineAt',
+          'maxViolations', 'violationPolicy', 'shuffleQuestions',
+          'shuffleOptions', 'showScoreToStudent', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'durationMinutes', 'isExamActive', 'scheduledOpenAt', 'deadlineAt',
+          'maxViolations', 'violationPolicy', 'shuffleQuestions',
+          'shuffleOptions', 'showScoreToStudent', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 150 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 300 &&
+        data.isExamActive is bool &&
+        (!data.keys().hasAny(['scheduledOpenAt']) || (data.scheduledOpenAt is string && data.scheduledOpenAt.size() <= 64)) &&
+        data.deadlineAt is string && data.deadlineAt.size() >= 1 && data.deadlineAt.size() <= 64 &&
+        data.maxViolations is number && data.maxViolations >= 1 && data.maxViolations <= 50 &&
+        data.violationPolicy is string && data.violationPolicy in ['log_only', 'warn', 'auto_submit'] &&
+        data.shuffleQuestions is bool &&
+        data.shuffleOptions is bool &&
+        data.showScoreToStudent is bool &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStudentRecord(data, username) {
+      return data.keys().hasAll([
+          'username', 'name', 'className', 'status',
+          'correctCount', 'wrongCount', 'unansweredCount',
+          'score', 'violationCount', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'username', 'name', 'className', 'status',
+          'startedAt', 'endsAt', 'submittedAt', 'durationSeconds',
+          'correctCount', 'wrongCount', 'unansweredCount',
+          'score', 'violationCount', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.username is string && data.username == username && isValidId(data.username) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 40 &&
+        data.status is string && data.status in ['belum_mulai', 'sedang_mengerjakan', 'selesai', 'waktu_habis', 'terputus'] &&
+        (!data.keys().hasAny(['startedAt']) || data.startedAt is number) &&
+        (!data.keys().hasAny(['endsAt']) || data.endsAt is number) &&
+        (!data.keys().hasAny(['submittedAt']) || data.submittedAt is number) &&
+        (!data.keys().hasAny(['durationSeconds']) || (data.durationSeconds is number && data.durationSeconds >= 0)) &&
+        data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 30 &&
+        data.wrongCount is number && data.wrongCount >= 0 && data.wrongCount <= 30 &&
+        data.unansweredCount is number && data.unansweredCount >= 0 && data.unansweredCount <= 30 &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.violationCount is number && data.violationCount >= 0 && data.violationCount <= 1000 &&
+        data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid) &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actor', 'role', 'action', 'target', 'detail', 'ownerUid', 'createdAt']) &&
+        data.keys().hasOnly(['actor', 'role', 'action', 'target', 'detail', 'ownerUid', 'createdAt']) &&
+        data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 64 &&
+        data.role is string && data.role in ['admin', 'student', 'system'] &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.target is string && data.target.size() >= 1 && data.target.size() <= 80 &&
+        data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 500 &&
+        data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid) &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // Collection: /admins/{uid}
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isBootstrappedAdminEmail() && isOwner(uid) &&
+        isValidAdminUser(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming(), uid) &&
+        incoming().uid == existing().uid && incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email']);
+      allow delete: if false;
+    }
+
+    // Collection: /exam_config/{configId}
+    match /exam_config/{configId} {
+      allow get: if isValidId(configId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(configId) && isAdmin() && isValidExamConfig(incoming());
+      allow update: if isValidId(configId) && isAdmin() && isValidExamConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'durationMinutes', 'isExamActive', 'scheduledOpenAt', 'deadlineAt',
+          'maxViolations', 'violationPolicy', 'shuffleQuestions',
+          'shuffleOptions', 'showScoreToStudent', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Collection: /exam_students/{username}
+    match /exam_students/{username} {
+      allow get: if isValidId(username) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(username) && isAdmin() && isValidStudentRecord(incoming(), username);
+      allow update: if isValidId(username) && isAdmin() && isValidStudentRecord(incoming(), username) &&
+        incoming().username == existing().username &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'className', 'status', 'startedAt', 'endsAt', 'submittedAt',
+          'durationSeconds', 'correctCount', 'wrongCount', 'unansweredCount',
+          'score', 'violationCount', 'ownerUid', 'updatedAt'
+        ]);
+      allow delete: if isValidId(username) && isAdmin();
+    }
+
+    // Collection: /exam_audit_logs/{logId}
+    match /exam_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

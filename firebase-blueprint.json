@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Akun administrator guru yang terotorisasi untuk menyinkronkan dan memantau data ujian di Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "ExamConfig": {
+      "title": "ExamConfig",
+      "description": "Konfigurasi utama Simulasi Ujian Matematika Kelas XI.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "isExamActive": {
+          "type": "boolean"
+        },
+        "scheduledOpenAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "deadlineAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "maxViolations": {
+          "type": "number"
+        },
+        "violationPolicy": {
+          "type": "string",
+          "enum": ["log_only", "warn", "auto_submit"]
+        },
+        "shuffleQuestions": {
+          "type": "boolean"
+        },
+        "shuffleOptions": {
+          "type": "boolean"
+        },
+        "showScoreToStudent": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "durationMinutes",
+        "isExamActive",
+        "deadlineAt",
+        "maxViolations",
+        "violationPolicy",
+        "shuffleQuestions",
+        "shuffleOptions",
+        "showScoreToStudent",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "StudentExamRecord": {
+      "title": "StudentExamRecord",
+      "description": "Ringkasan status dan hasil ujian peserta kelas XI yang disinkronkan oleh guru.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["belum_mulai", "sedang_mengerjakan", "selesai", "waktu_habis", "terputus"]
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "endsAt": {
+          "type": "number"
+        },
+        "submittedAt": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "correctCount": {
+          "type": "number"
+        },
+        "wrongCount": {
+          "type": "number"
+        },
+        "unansweredCount": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "violationCount": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "name",
+        "className",
+        "status",
+        "correctCount",
+        "wrongCount",
+        "unansweredCount",
+        "score",
+        "violationCount",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Catatan audit aktivitas ujian dan tindakan administrator.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "student", "system"]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actor", "role", "action", "target", "detail", "ownerUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Daftar administrator guru yang terverifikasi."
+    },
+    "/exam_config/{configId}": {
+      "schema": { "$ref": "#/entities/ExamConfig" },
+      "description": "Dokumen konfigurasi ujian yang dikelola oleh guru."
+    },
+    "/exam_students/{username}": {
+      "schema": { "$ref": "#/entities/StudentExamRecord" },
+      "description": "Rekap status, progres, dan nilai seluruh 33 peserta ujian."
+    },
+    "/exam_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Log audit tindakan penting dan pelanggaran."
+    }
+  }
+}
